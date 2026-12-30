@@ -1,0 +1,190 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/terrain.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/player.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/hud.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/yard.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/grass.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/view_model.gd" id="7"]
+[ext_resource type="Shader" path="res://shaders/sky.gdshader" id="8"]
+[ext_resource type="PackedScene" path="res://assets/yard.glb" id="10"]
+[ext_resource type="PackedScene" path="res://assets/horizon.glb" id="11"]
+[ext_resource type="PackedScene" path="res://assets/bench.glb" id="12"]
+[ext_resource type="PackedScene" path="res://assets/shovel0.glb" id="20"]
+[ext_resource type="PackedScene" path="res://assets/shovel1.glb" id="21"]
+[ext_resource type="PackedScene" path="res://assets/shovel2.glb" id="22"]
+[ext_resource type="PackedScene" path="res://assets/shovel3.glb" id="23"]
+[ext_resource type="Script" path="res://scripts/audio.gd" id="30"]
+[ext_resource type="Script" path="res://scripts/shop.gd" id="31"]
+[ext_resource type="Script" path="res://scripts/pause_menu.gd" id="32"]
+[ext_resource type="Script" path="res://scripts/settings_menu.gd" id="33"]
+[ext_resource type="Script" path="res://scripts/graphics.gd" id="34"]
+[ext_resource type="Script" path="res://scripts/mouse_look.gd" id="35"]
+[ext_resource type="PackedScene" path="res://assets/hand.glb" id="14"]
+
+[sub_resource type="ShaderMaterial" id="sky_mat"]
+shader = ExtResource("8")
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.93, 0.95, 0.92, 1)
+ambient_light_energy = 0.42
+tonemap_mode = 3
+tonemap_white = 6.0
+ssao_enabled = true
+ssao_radius = 0.6
+ssao_intensity = 1.6
+fog_enabled = true
+fog_light_color = Color(0.86, 0.91, 0.91, 1)
+fog_density = 0.0015
+fog_sky_affect = 0.0
+
+[sub_resource type="CapsuleShape3D" id="capsule"]
+radius = 0.35
+height = 1.6
+
+[sub_resource type="StandardMaterial3D" id="clod_mat"]
+vertex_color_use_as_albedo = true
+roughness = 1.0
+
+[sub_resource type="SphereMesh" id="clod"]
+material = SubResource("clod_mat")
+radius = 0.027
+height = 0.05
+radial_segments = 5
+rings = 2
+
+[sub_resource type="Gradient" id="clod_colors"]
+colors = PackedColorArray(0.35, 0.21, 0.12, 1, 0.58, 0.4, 0.28, 1)
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Environment" type="WorldEnvironment" parent="."]
+unique_name_in_owner = true
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+unique_name_in_owner = true
+rotation_degrees = Vector3(-49.3, -54.5, 0)
+light_color = Color(1, 0.88, 0.69, 1)
+light_energy = 1.0
+shadow_enabled = true
+shadow_bias = 0.04
+shadow_normal_bias = 1.2
+directional_shadow_max_distance = 32.0
+
+[node name="Yard" type="Node3D" parent="."]
+script = ExtResource("5")
+
+[node name="Scenery" parent="Yard" instance=ExtResource("10")]
+
+[node name="Horizon" parent="Yard" instance=ExtResource("11")]
+
+[node name="Workbench" parent="Yard" instance=ExtResource("12")]
+
+[node name="Terrain" type="Node3D" parent="."]
+script = ExtResource("2")
+
+[node name="Grass" type="Node3D" parent="."]
+unique_name_in_owner = true
+script = ExtResource("6")
+
+[node name="Player" type="CharacterBody3D" parent="."]
+position = Vector3(0, 0.3, 6)
+floor_max_angle = 0.96
+floor_snap_length = 0.35
+script = ExtResource("3")
+
+[node name="Shape" type="CollisionShape3D" parent="Player"]
+position = Vector3(0, 0.8, 0)
+shape = SubResource("capsule")
+
+[node name="Clods" type="CPUParticles3D" parent="Player"]
+top_level = true
+emitting = false
+amount = 18
+lifetime = 0.7
+one_shot = true
+explosiveness = 0.95
+mesh = SubResource("clod")
+direction = Vector3(0, 1, 0)
+spread = 55.0
+initial_velocity_min = 0.7
+initial_velocity_max = 2.2
+scale_amount_min = 0.3
+scale_amount_max = 1.2
+color_initial_ramp = SubResource("clod_colors")
+
+[node name="Camera" type="Camera3D" parent="Player"]
+unique_name_in_owner = true
+position = Vector3(0, 1.45, 0)
+fov = 70.0
+near = 0.03
+
+[node name="Headlamp" type="SpotLight3D" parent="Player/Camera"]
+unique_name_in_owner = true
+visible = false
+position = Vector3(0.08, 0.12, -0.08)
+light_color = Color(1, 0.96, 0.87, 1)
+light_energy = 3.0
+spot_range = 14.0
+spot_angle = 42.0
+spot_angle_attenuation = 0.6
+shadow_enabled = true
+
+[node name="Shovel" type="Node3D" parent="Player/Camera"]
+script = ExtResource("7")
+
+[node name="Tool0" parent="Player/Camera/Shovel" instance=ExtResource("20")]
+
+[node name="Tool1" parent="Player/Camera/Shovel" instance=ExtResource("21")]
+
+[node name="Tool2" parent="Player/Camera/Shovel" instance=ExtResource("22")]
+
+[node name="Tool3" parent="Player/Camera/Shovel" instance=ExtResource("23")]
+
+[node name="Hand" parent="Player/Camera/Shovel" instance=ExtResource("14")]
+position = Vector3(0, 0.541, 0)
+
+[node name="Bench" type="Marker3D" parent="."]
+position = Vector3(-3.65, 0, -2.5)
+
+[node name="Sign" type="Label3D" parent="Bench"]
+visible = false
+position = Vector3(0, 1.7, 0)
+billboard = 1
+no_depth_test = true
+fixed_size = true
+pixel_size = 0.0011
+text = "Workbench"
+font_size = 30
+outline_size = 10
+modulate = Color(1, 0.79, 0.35, 1)
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("4")
+
+[node name="Audio" type="Node" parent="."]
+script = ExtResource("30")
+
+[node name="Shop" type="CanvasLayer" parent="."]
+script = ExtResource("31")
+
+[node name="PauseMenu" type="CanvasLayer" parent="."]
+script = ExtResource("32")
+
+[node name="SettingsMenu" type="CanvasLayer" parent="."]
+script = ExtResource("33")
+
+[node name="Graphics" type="Node" parent="."]
+script = ExtResource("34")
+
+[node name="MouseLook" type="Node" parent="."]
+script = ExtResource("35")
