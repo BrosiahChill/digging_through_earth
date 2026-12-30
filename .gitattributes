@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.gz binary
+*.mp3 binary
+Play.html -diff

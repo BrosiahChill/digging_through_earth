@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Digging Through Earth · Backyard survey</title>
+<style>/*game-styles*/</style>
+</head>
+<body>
+<canvas id="view" aria-label="First-person garden excavation"></canvas>
+<div id="loading"><span>Preparing the survey site…</span></div>
+<div id="home" hidden>
+  <div class="home-content">
+    <div class="brand mono">
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <circle cx="16" cy="16" r="13"/><circle cx="16" cy="16" r="8"/><circle cx="16" cy="16" r="3"/>
+        <path d="M16 0v32M0 16h7m18 0h7"/>
+      </svg>
+      <span>Field trial &nbsp;/&nbsp; 02</span>
+    </div>
+    <h1>Digging<br>Through Earth</h1>
+    <p id="pitch">Dig by hand. Fill your backpack, sell your finds and improve your gear.</p>
+    <div class="choices">
+      <button class="action" id="play">Enter yard <span aria-hidden="true">↗</span></button>
+      <button class="ghost" id="choose">Choose site</button>
+    </div>
+    <div id="location" class="mono"></div>
+    <div id="distance"></div>
+    <div id="pauseOptions" hidden>
+      <button class="minimal" id="restart">New survey</button>
+      <button class="minimal" id="audio">Sound on</button>
+      <button class="minimal" id="quality">Quality high</button>
+      <span class="audio-credit">Sound effects by elevenlabs.io</span>
+    </div>
+  </div>
+  <div class="controls"><kbd>W A S D</kbd> Walk &nbsp; <kbd>Mouse</kbd> Look &nbsp; <kbd>E</kbd> Interact &nbsp; <kbd>Click</kbd> Use tool &nbsp; <kbd>B</kbd> Backpack &nbsp; <kbd>Esc</kbd> Pause</div>
+</div>
+<div id="hud" hidden>
+  <div id="mission"><div class="mono" id="stage"></div><div id="objective"></div><div id="hint"></div><div class="track"><i id="progress"></i></div></div>
+  <div id="stats"><div class="mono">Deepest cut</div><b id="depth"></b><div id="altitude"></div><div id="credits"></div></div>
+  <div id="reticle"></div>
+  <div id="label"><i id="pointer"></i><span id="destination"></span></div>
+  <div id="prompt"></div>
+  <div id="toast" role="status"></div>
+  <div id="tool"><div id="toolname" class="mono"></div><div id="toolinfo"></div><div id="quickfind"></div><div class="track" id="meter"><i id="fill"></i></div></div>
+  <div id="keys"><kbd>Esc</kbd> Menu &nbsp; <kbd>M</kbd> Map &nbsp; <kbd>H</kbd> Help</div>
+  <div id="help" hidden>
+    <div class="mono">Field controls</div>
+    <p><b>WASD</b> walk · <b>Shift</b> hurry · <b>Mouse or arrows</b> look</p>
+    <p><b>E</b> use nearby equipment · <b>1 / 2</b> bench upgrades</p>
+    <p><b>Click or Space</b> dig · <b>R</b> climb out</p>
+    <p><b>F</b> headlamp · <b>M</b> site map · <b>Esc</b> pause</p>
+    <p>Dig within the four orange stakes. Dirt and minerals fill your backpack. Press B to inspect it. Walk to the bench and press E to empty it, sell everything and upgrade your equipment.</p>
+    <div class="mono">H to close</div>
+  </div>
+</div>
+<div id="inventory" hidden>
+  <section id="ledger" role="dialog" aria-modal="true" aria-labelledby="packTitle">
+    <div class="pair"><span class="mono" id="packMode"></span><button id="back" aria-label="Return to digging">×</button></div>
+    <h2 id="packTitle">Backpack</h2>
+    <div id="report"></div>
+    <div id="itemRows"></div>
+    <div class="pair" id="balance"><span id="total"></span><strong id="wallet"></strong></div>
+    <div id="upgrades">
+      <button id="spadeBuy"></button><button id="packBuy"></button>
+    </div>
+    <div class="pair"><span id="packGuide"></span><button id="return" class="action">Back to digging</button></div>
+  </section>
+</div>
+<div id="atlas" hidden></div>
+<dialog id="confirm">
+  <h2>Start a new survey?</h2>
+  <p>Your current excavation, tools and backpack will be cleared. The selected site stays the same.</p>
+  <form method="dialog" class="choices"><button class="ghost" value="cancel">Keep playing</button><button class="action" value="new">Start over</button></form>
+</dialog>
+<script>/*game-script*/</script>
+</body>
+</html>
