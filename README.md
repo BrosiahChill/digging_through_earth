@@ -1,4 +1,4 @@
-# Strata · Crust Expedition
+# Poject Strata · Crust Expedition
 
 A side-view pixel-art digging game built in Godot. Leave an alpine trading post with a field pick, follow veins of ore into caves, and dig through **35,000 meters** of continental crust.
 
