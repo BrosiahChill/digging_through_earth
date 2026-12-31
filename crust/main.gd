@@ -9,6 +9,8 @@ const START := Vector2(.5,0)
 var world = Earth.new()
 var sound = Sound.new()
 var view = Painter.new()
+var settings=preload("res://preferences.gd").new()
+var menu=preload("res://settings_menu.gd").new()
 var mode := "title"
 var pos := START
 var cam := Vector2(308,192)
@@ -60,6 +62,7 @@ func _ready():
 	cam=Vector2(320,192)-START*T
 	if DisplayServer.get_name()!="headless":
 		get_window().min_size=Vector2i(640,360)
+	settings.setup(self)
 
 func mass() -> int:
 	var n:=0
@@ -89,7 +92,7 @@ func change_mode(next:String):
 
 func begin():
 	change_mode("play")
-	if not has_save:
+	if not has_save and settings.values.hints:
 		notify("Left click a block to dig",4)
 	cam=Vector2(320,192)-pos*T
 	dirty=true
@@ -145,6 +148,7 @@ func shutdown():
 	if exiting:
 		return
 	exiting=true
+	settings.save()
 	save_game()
 	set_process(false)
 	set_process_input(false)
@@ -155,8 +159,14 @@ func shutdown():
 func _notification(what):
 	if what==NOTIFICATION_WM_CLOSE_REQUEST:
 		shutdown()
-	elif what==NOTIFICATION_APPLICATION_FOCUS_OUT and mode=="play" and not testing:
-		change_mode("pause")
+	elif what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
+		sound.focus_changed(false)
+		if mode=="settings":
+			menu.end_drag()
+		if mode=="play" and not testing:
+			change_mode("pause")
+	elif what==NOTIFICATION_APPLICATION_FOCUS_IN and is_node_ready():
+		sound.focus_changed(true)
 
 func new_game():
 	pos=START
@@ -189,7 +199,7 @@ func travel():
 	else:
 		return_point=pos
 		pos=Vector2(-6.5,0)
-		notify("E   Sell and upgrade" if mass() else "E   Trading post",2)
+		notify(settings.binding("trade")+("   Sell and upgrade" if mass() else "   Trading post"),2)
 	progress=0
 	velocity=Vector2.ZERO
 	particles.clear()
@@ -201,7 +211,7 @@ func travel():
 
 func trade():
 	if not by_post():
-		notify("Press R to visit the trading post")
+		notify("Press "+settings.binding("recall")+" to visit the trading post")
 		return
 	var n:=value()
 	if mass():
@@ -264,7 +274,7 @@ func build(p:Vector2i):
 	world.edits[p]=0
 	world.lights.erase(p)
 	cargo[0]-=1
-	sound.play("step")
+	sound.play("chip")
 	dirty=true
 
 func torch():
@@ -286,8 +296,8 @@ func cut(p:Vector2i) -> bool:
 	var broken:bool=world.strike(p,pick)
 	dirty=true
 	if not testing:
-		sound.play("dig" if broken else "step")
-		for i in (8 if broken else 3):
+		sound.play("dig" if broken else "chip")
+		for i in settings.particle_count(8 if broken else 3):
 			particles.append([Vector2(p)+Vector2(.5,.5),Vector2(randf_range(-2.6,2.6),randf_range(-4,-1)),randf_range(.17,.43),id])
 	if not broken:
 		return false
@@ -295,10 +305,10 @@ func cut(p:Vector2i) -> bool:
 	lifetime+=1
 	if id>0:
 		if not testing:
-			sound.play("rock")
+			sound.play("find")
 		notify("+1 "+Earth.LOOT[id]+"    "+str(Earth.VALUES[id])+" coins",.86)
 	if mass()==Earth.PACKS[pack]:
-		notify("Pack full    R  Return to camp",3)
+		notify("Pack full    "+settings.binding("recall")+"  Return to camp",3)
 	return true
 
 func cursor_tile(mouse:Vector2) -> Vector2i:
@@ -308,7 +318,7 @@ func start_cut(p:Vector2i):
 	if manual:
 		return
 	if mass()>=Earth.PACKS[pack]:
-		notify("Pack full    R  Return to camp")
+		notify("Pack full    "+settings.binding("recall")+"  Return to camp")
 	elif targetable(p):
 		locked_tile=p
 		manual=true
@@ -324,7 +334,7 @@ func mine(dt:float):
 		paused_input=false
 	aim=cursor_tile(get_local_mouse_position())
 	aim_valid=targetable(aim)
-	if click and not manual and not paused_input and aim_valid and mass()<Earth.PACKS[pack]:
+	if click and settings.values.hold and not manual and not paused_input and aim_valid and mass()<Earth.PACKS[pack]:
 		start_cut(aim)
 	mining=manual and targetable(locked_tile) and mass()<Earth.PACKS[pack]
 	if not mining:
@@ -355,7 +365,7 @@ func move_axis(axis:int,amount:float):
 					grounded=true
 				else:
 					pos.y=floorf(pos.y-1.72+.19)+1.72
-			elif grounded and world.can_stand(pos-Vector2(0,1)) and world.can_stand(dest-Vector2(0,1)):
+			elif settings.values.step_up and grounded and world.can_stand(pos-Vector2(0,1)) and world.can_stand(dest-Vector2(0,1)):
 				pos=dest-Vector2(0,1)
 				amount-=delta
 				continue
@@ -363,7 +373,7 @@ func move_axis(axis:int,amount:float):
 			return
 
 func physics(dt:float):
-	var dx=int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
+	var dx=int(Input.is_key_pressed(settings.values.right) or Input.is_key_pressed(KEY_RIGHT))-int(Input.is_key_pressed(settings.values.left) or Input.is_key_pressed(KEY_LEFT))
 	if dx:
 		face=dx
 	velocity.x=move_toward(velocity.x,dx*6.3,dt*64)
@@ -400,9 +410,9 @@ func physics(dt:float):
 			notify(Earth.STRATA[Earth.level(deepest)]+"   /   "+str(deepest)+" m")
 		for gate in Earth.GATES:
 			if last<gate and deepest>=gate:
-				notify("New gear at camp    R  Return")
+				notify("New gear at camp    "+settings.binding("recall")+"  Return")
 	var follow=Vector2(320,192)-pos*T
-	cam=cam.lerp(follow,1-exp(-dt*15))
+	cam=cam.lerp(follow,1-exp(-dt*15)) if settings.values.smooth else follow
 	mine(dt)
 
 func _process(dt):
@@ -425,11 +435,14 @@ func _process(dt):
 		if save_in<=0:
 			save_in=6
 			save_game()
-	sound.update(0.0 if mode=="title" else pos.y,mode!="play")
+	sound.update(0.0 if mode=="title" or (mode=="settings" and menu.source=="title") else pos.y,mode!="play")
 	view.queue_redraw()
 
 func act(key):
+	if key in ["play","resume","pause","reset","resume_bag","yes"]:
+		sound.play("ui")
 	match key:
+		"settings": menu.open(self)
 		"play": begin()
 		"resume": change_mode("play")
 		"shop": trade()
@@ -442,38 +455,37 @@ func act(key):
 		"reset": change_mode("confirm")
 		"yes": new_game()
 		"pause": change_mode("pause")
-		"sound":
-			sound.enabled=not sound.enabled
-			dirty=true
-			save_game()
-		"highlight":
-			highlight=not highlight
-			dirty=true
-			save_game()
-		"grid":
-			grid=not grid
-			dirty=true
-			save_game()
+		"highlight","grid":
+			settings.change(key,not settings.values[key])
+			settings.save()
 		"quit": shutdown()
 
 func _input(e):
+	if mode=="settings":
+		menu.handle(e)
+		return
 	if e is InputEventMouseButton and e.pressed:
+		var mouse=e.position/scale
 		if e.button_index==MOUSE_BUTTON_LEFT:
 			for item in view.actions:
-				if item[0].has_point(e.position):
+				if item[0].has_point(view.ui_point(mouse)):
 					act(item[1])
 					return
 			if mode=="play":
 				paused_input=false
-				start_cut(cursor_tile(e.position))
+				start_cut(cursor_tile(mouse))
 		elif e.button_index==MOUSE_BUTTON_RIGHT and mode=="play":
-			build(cursor_tile(e.position))
+			build(cursor_tile(mouse))
 	if not e is InputEventKey or not e.pressed or e.echo:
 		return
 	var k=e.keycode
+	var keys=settings.values
 	if k==KEY_F11:
-		var w=get_window()
-		w.mode=Window.MODE_FULLSCREEN if w.mode==Window.MODE_WINDOWED else Window.MODE_WINDOWED
+		settings.change("fullscreen",not keys.fullscreen)
+		settings.save()
+		return
+	if mode in ["title","pause"] and k==KEY_S:
+		act("settings")
 		return
 	if mode=="title":
 		if k in [KEY_ENTER,KEY_SPACE]: begin()
@@ -482,23 +494,22 @@ func _input(e):
 		if k==KEY_ESCAPE: change_mode("pause")
 		return
 	if mode!="play":
-		if k==KEY_ESCAPE or k==KEY_B or k==KEY_E or k==KEY_ENTER:
+		if k==KEY_ESCAPE or k==keys.backpack or k==keys.trade or k==KEY_ENTER:
 			change_mode("play")
 		elif mode=="shop":
 			if k==KEY_1: buy(0)
 			if k==KEY_2: buy(1)
-			if k==KEY_R: act("recall")
+			if k==keys.recall: act("recall")
 		return
-	match k:
-		KEY_ESCAPE,KEY_H: change_mode("pause")
-		KEY_B: change_mode("bag")
-		KEY_E: trade()
-		KEY_R: travel()
-		KEY_Q: torch()
-		KEY_F:
-			lamp=not lamp
-			dirty=true
-		KEY_G: act("highlight")
-		KEY_V: act("grid")
-		KEY_SPACE: jump_buffer=.13
+	if k in [KEY_ESCAPE,KEY_H]: act("pause")
+	elif k==keys.backpack: act("resume_bag")
+	elif k==keys.trade: trade()
+	elif k==keys.recall: travel()
+	elif k==keys.torch: torch()
+	elif k==keys.lamp:
+		lamp=not lamp
+		dirty=true
+	elif k==KEY_G: act("highlight")
+	elif k==KEY_V: act("grid")
+	elif k==keys.jump: jump_buffer=.13
 

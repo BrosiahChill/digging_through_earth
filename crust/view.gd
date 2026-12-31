@@ -32,6 +32,26 @@ var t:float
 var w
 var hover:Vector2
 var hero:Vector2
+var cfg:Dictionary
+var is_title:bool
+
+# Keep the HUD in screen space and the miner, world and block cursor in metres.
+func ui_scale() -> float:
+	return game.settings.scale_factor()
+
+func pivot() -> Vector2:
+	if game.mode=="play": return Vector2.ZERO
+	if game.mode=="title": return Vector2(320,273)
+	return Vector2(320,180)
+
+func ui_point(point:Vector2) -> Vector2:
+	return (point-pivot())/ui_scale()+pivot()
+
+func overlay():
+	draw_set_transform(pivot()*(1.0-ui_scale()),0,Vector2.ONE*ui_scale())
+
+func key(action):
+	return game.settings.binding(action)
 
 func box(x,y,b,h,c):
 	draw_rect(Rect2(roundf(x),roundf(y),b,h),c)
@@ -70,27 +90,31 @@ func _draw():
 	actions.clear()
 	w=game.world
 	t=game.t
-	hover=get_local_mouse_position()
-	var title=game.mode=="title"
-	cam=Vector2(308,192) if title else game.cam.round()
-	hero=(cam+(game.START if title else game.pos)*T).round()
+	cfg=game.settings.values
+	hover=ui_point(get_local_mouse_position())
+	is_title=game.mode=="title" or (game.mode=="settings" and game.menu.source=="title")
+	cam=Vector2(308,192) if is_title else game.cam.round()
+	hero=(cam+(game.START if is_title else game.pos)*T).round()
 	if cam.y> -72:
 		surface()
 	else:
 		box(0,0,640,360,INK)
 	ground()
-	draw_miner(title)
+	draw_miner(is_title)
 	for p in game.particles:
 		var at=(p[0]*T+cam).round()
 		box(at.x,at.y,3,2,Color(GEM[p[3]]))
-	if title:
+	if game.mode=="title":
 		title_screen()
 	elif game.mode=="play":
 		indicator()
+		overlay()
 		hud()
 	else:
 		box(0,0,640,360,Color("0b0d20ae"))
+		overlay()
 		match game.mode:
+			"settings": game.menu.draw(self)
 			"pause": pause_screen()
 			"shop","bag": shop()
 			"end": finished()
@@ -103,7 +127,9 @@ func _draw():
 
 func surface():
 	var dy=roundf((cam.y-192)*.24)
-	var pan=cam.x-308
+	var pan=cam.x-308 if cfg.parallax else 0
+	if not cfg.parallax:
+		dy=0
 	draw_texture(SKY,Vector2(0,dy*.2).round())
 	draw_texture(PEAKS,Vector2(clampf(-192+pan*.035,-384,0),dy).round())
 	draw_texture(FOREST,Vector2(clampf(-192+pan*.095,-384,0),dy*1.8).round())
@@ -120,17 +146,18 @@ func surface():
 		var px=cam.x+x*T
 		var py=cam.y+E.ground(x)*T
 		draw_texture_rect(PINE[posmod(x,2)],Rect2(px-42,py-h+6,roundi(h*.64),h),false)
-	for i in 26:
+	for i in game.settings.particle_count(26):
 		var x=fposmod(11*i*i+t*(3+i%4)+pan*.3,640)
 		var y=cam.y-13-i*4+sin(t*1.7+i*12)*5
 		box(x,y,2,1,Color("fff39cb0"))
 	var base=cam+Vector2(-231,-112)
-	for i in 8:
+	for i in game.settings.particle_count(8):
 		var v=fposmod(t*.33+i*.134,1)
 		box(base.x+36+sin(v*5+i)*4+v*25,base.y-v*45,6+v*10,5+v*6,Color(1,.97,.84,.33*(1-v)))
 	draw_texture(CAMP,base)
-	for x in [16,134]:
-		draw_texture(GLOW,base+Vector2(x-48,19),Color(1,.85,.7,.53+.15*sin(t*4)))
+	if cfg.glow:
+		for x in [16,134]:
+			draw_texture(GLOW,base+Vector2(x-48,19),Color(1,.85,.7,.53+.15*sin(t*4)))
 	for x in [71,98,125]:
 		box(cam.x+x,cam.y-5,28,3,Color("473037"))
 		box(cam.x+x,cam.y-5,28,1,Color("ae8460"))
@@ -165,12 +192,14 @@ func ground():
 			var sub=Rect2(posmod(i,8)*T,region*192+posmod(j,8)*T,T,T)
 			var d=hero.distance_to(loc+Vector2(12,12))/24
 			var brightness=clampf(1.05-(j-E.ground(i))*.105,.10,1.0)
-			if game.mode=="title":
+			if is_title:
 				brightness=clampf(1-j*.095,.33,1)
 			else:
 				brightness=maxf(brightness,clampf(1.3-d*(.127 if game.lamp else .41),.075,1))
 			for hit in lamp_locs:
 				brightness=maxf(brightness,clampf(1.3-hit.distance_to(p)*.187,.12,1.0))
+			if not is_title and j>0:
+				brightness=clampf(brightness*(cfg.brightness*.01),.04,1.0)
 			var tint=Color(.065,.07,.14).lerp(Color.WHITE,brightness)
 			if j>=E.BOTTOM:
 				box(loc.x,loc.y,T,T,Color("50152b"))
@@ -193,8 +222,9 @@ func ground():
 							box(ox,oy,4,h,glow.darkened(.57))
 							box(ox+1,oy-2,2,h-1,glow.darkened(.27))
 							box(ox+1,oy-2,1,3,glow.lightened(.3))
-						draw_texture(GLOW,loc-Vector2(36,30),Color(glow,.5))
-					if key%5==0:
+						if cfg.glow:
+							draw_texture(GLOW,loc-Vector2(36,30),Color(glow,.5))
+					if cfg.particles and key%5==0:
 						var v=loc+Vector2(8+sin(t+i)*5,10+cos(t*1.3+j)*5)
 						box(v.x,v.y,2,1,Color("ffdc85b2"))
 				if w.cell(p+Vector2i.UP)!=E.AIR:
@@ -222,7 +252,7 @@ func ground():
 				box(loc.x,loc.y+T-3,T,3,Color("110d217a"))
 			if kind>0:
 				draw_texture_rect_region(ORE,dest,Rect2(posmod(i*3+j,4)*T,(kind-1)*T,T,T),tint.lightened(.07))
-				if brightness>.38 and sin(i*73+j*27+t*2.2)>.969:
+				if cfg.sparkle and brightness>.38 and sin(i*73+j*27+t*2.2)>.969:
 					box(loc.x+4,loc.y+6,7,1,WHITE)
 					box(loc.x+7,loc.y+3,1,7,WHITE)
 			if game.grid and game.mode=="play":
@@ -234,8 +264,9 @@ func ground():
 		box(xy.x+10,xy.y+6,4,13,Color("8d4d34"))
 		box(xy.x+9,xy.y+4,6,6,GOLD)
 		box(xy.x+11,xy.y+3,3,4,WHITE)
-		draw_texture(GLOW,xy-Vector2(36,41))
-	if game.lamp and game.pos.y>3 and game.mode!="title":
+		if cfg.glow:
+			draw_texture(GLOW,xy-Vector2(36,41))
+	if cfg.glow and game.lamp and game.pos.y>3 and not is_title:
 		draw_texture(GLOW,hero-Vector2(43,81),Color(1,.83,.57,.22))
 
 func cracks(v:Vector2,ratio:float):
@@ -293,8 +324,10 @@ func indicator():
 	var hits=w.hits(p,game.pick)
 	var label=item+"   "+(str(hits)+(" hit" if hits==1 else " hits") if color==GOLD else "Too far")
 	var b=FONT.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+16
-	var center=clampf(r.get_center().x,b/2+3,637-b/2)
-	var y=clampf(r.position.y-26 if r.position.y<hero.y-32 else r.end.y+5,53,294)
+	var scale_ui=ui_scale()
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*scale_ui)
+	var center=clampf(r.get_center().x/scale_ui,b/2+3,637/scale_ui-b/2)
+	var y=clampf((r.position.y/scale_ui-26) if r.position.y<hero.y-32 else (r.end.y/scale_ui+5),53,360/scale_ui-66)
 	panel(center-b*.5,y,b,20,Color("191a2a"))
 	text(center,y+14,label,15,color,true)
 
@@ -309,12 +342,17 @@ func title_screen():
 	text(320,75,"STRATA",97,Color("fff2bf"),true,false)
 	panel(226,93,188,23,INK)
 	text(320,109,"C R U S T   E X P E D I T I O N",15,GOLD,true)
+	overlay()
 	text(320,232,"35,000 meters to the mantle",24,WHITE,true)
 	text(320,252,"One block per meter. Dig your own route.",16,Color("edd6b8"),true)
-	button(230,268,180,36,"Resume expedition" if game.has_save else "Start digging","play",true)
+	button(176,268,174,36,"Resume expedition" if game.has_save else "Start digging","play",true)
+	button(356,268,108,36,"Settings","settings")
 	text(320,325,"Enter to play    /    F11 fullscreen",15,PALE,true)
 
 func hud():
+	var width=roundi(640/ui_scale())
+	var height=roundi(360/ui_scale())
+	var cx=roundf(width/2.0)
 	panel(10,9,144,40)
 	sprite(PROP,17,17,9,3,18)
 	text(40,27,str(maxi(0,floori(game.pos.y)))+" m",21,WHITE)
@@ -323,57 +361,65 @@ func hud():
 	var end=E.TOPS[tier+1] if tier<7 else E.BOTTOM
 	var goal=E.STRATA[tier+1] if tier<7 else "Moho"
 	var ratio=clampf((game.deepest-E.TOPS[tier])/float(end-E.TOPS[tier]),0,1)
-	panel(235,9,170,30)
-	text(320,25,goal+"   /   "+str(end)+" m",16,WHITE,true)
-	box(245,29,150,4,INK)
-	box(245,29,roundi(150*ratio),4,GOLD)
+	panel(cx-85,9,170,30)
+	text(cx,25,goal+"   /   "+str(end)+" m",16,WHITE,true)
+	box(cx-75,29,150,4,INK)
+	box(cx-75,29,roundi(150*ratio),4,GOLD)
 	var n=game.mass()
 	var cap=E.PACKS[game.pack]
-	panel(475,9,155,40)
-	sprite(TOWN,481,13,9,7)
-	text(501,26,str(game.wallet),18,GOLD)
-	text(551,26,"Pack "+str(n)+"/"+str(cap),15,WHITE)
-	box(484,34,137,6,INK)
-	box(485,35,roundi(135.0*n/cap),4,RED if n==cap else MINT)
-	actions.append([Rect2(475,9,155,40),"resume_bag"])
+	var x=width-165
+	panel(x,9,155,40)
+	sprite(TOWN,x+6,13,9,7)
+	text(x+26,26,str(game.wallet),16,GOLD)
+	var load_text=("Pack " if cap<1000 else "")+str(n)+"/"+str(cap)
+	text(x+145-FONT.get_string_size(load_text,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x,26,load_text,15,WHITE)
+	box(x+9,34,137,6,INK)
+	box(x+10,35,roundi(135.0*n/cap),4,RED if n==cap else MINT)
+	actions.append([Rect2(x,9,155,40),"resume_bag"])
+	if cfg.fps_counter:
+		panel(10,53,61,20,INK)
+		text(40,67,str(Engine.get_frames_per_second())+" FPS",14,MINT,true)
 	if game.by_post():
-		panel(248,70,144,23)
-		text(320,86,"E   Trade and upgrade",16,GOLD,true)
+		panel(cx-72,67,144,23)
+		text(cx,83,key("trade")+"   Trade and upgrade",16,GOLD,true)
 	if game.duration>0:
 		var wide=FONT.get_string_size(game.message,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+22
-		panel(320-wide*.5,264,wide,25,INK)
-		text(320,281,game.message,17,GOLD,true)
-	var hint="R   Visit camp    B   Pack    H   Controls"
+		panel(cx-wide*.5,height-91,wide,25,INK)
+		text(cx,height-74,game.message,17,GOLD,true)
+	var hint=key("recall")+"   Visit camp    "+key("backpack")+"   Pack    H   Controls"
 	if n==cap:
-		hint="Pack full   /   R   Return to camp"
+		hint="Pack full   /   "+key("recall")+"   Return to camp"
 	elif game.by_post() and game.return_point!=game.START:
-		hint="E   Sell and upgrade     R   Back to dig"
+		hint=key("trade")+"   Sell and upgrade     "+key("recall")+"   Back to dig"
 	elif game.lifetime<5:
-		hint="Left click   Mine     A D   Walk     Space   Jump"
+		hint="Left click   Mine     "+key("left")+" "+key("right")+"   Walk     "+key("jump")+"   Jump"
 	elif game.pos.y>4:
-		hint="R   Camp     Q   Lantern     B   Pack     H   Help"
-	panel(10,317,142,34)
-	draw_set_transform(Vector2(24,339),0,Vector2(.72,.72))
+		hint=key("recall")+"   Camp     "+key("torch")+"   Lantern     "+key("backpack")+"   Pack     H   Help"
+	panel(10,height-43,142,34)
+	draw_set_transform(Vector2(24,height-21)*ui_scale(),0,Vector2(.72,.72)*ui_scale())
 	pickaxe(game.pick)
-	draw_set_transform(Vector2.ZERO)
-	text(49,332,E.PICKS[game.pick],15,WHITE)
-	text(49,344,str(E.STRENGTH[game.pick])+" power",13,GOLD)
-	panel(164,323,312,26,INK)
-	text(320,341,hint,16,WHITE,true)
-	button(560,323,70,26,"     Menu","pause")
-	sprite(KEYS,568,328,17,0)
+	overlay()
+	text(49,height-28,E.PICKS[game.pick],15,WHITE)
+	text(49,height-16,str(E.STRENGTH[game.pick])+" power",13,GOLD)
+	if cfg.hints or n==cap:
+		var bar=mini(312,width-248)
+		var left=maxi(160,cx-bar/2)
+		panel(left,height-37,bar,26,INK)
+		text(left+bar*.5,height-19,hint,15 if width<560 else 16,WHITE,true)
+	button(width-80,height-37,70,26,"     Menu","pause")
+	sprite(KEYS,width-72,height-32,17,0)
 
 func pause_screen():
-	panel(118,34,404,291)
+	panel(118,41,404,278)
 	text(320,68,"Expedition paused",32,GOLD,true)
 	text(320,90,"Best depth    "+str(game.deepest)+" / 35,000 m",17,MINT,true)
-	var rows=[["Left click","One strike. Hold to repeat."],["Right click","Place a block of spoil"],["A / D    Space","Walk and jump"],["B    E","Pack and trading post"],["R","Camp or return to your dig"],["Q    F","Place lantern or toggle headlamp"]]
+	var rows=[["Left click","One strike. Hold to repeat." if cfg.hold else "One strike per click"],["Right click","Place a block of spoil"],[key("left")+" / "+key("right")+"    "+key("jump"),"Walk and jump"],[key("backpack")+"    "+key("trade"),"Pack and trading post"],[key("recall"),"Camp or return to your dig"],[key("torch")+"    "+key("lamp"),"Place lantern or toggle headlamp"]]
 	for i in rows.size():
 		text(148,116+i*17,rows[i][0],16,GOLD)
 		text(258,116+i*17,rows[i][1],16,WHITE)
 	button(136,216,139,26,"G  Highlight "+("on" if game.highlight else "off"),"highlight")
 	button(280,216,95,26,"V  Grid "+("on" if game.grid else "off"),"grid")
-	button(380,216,124,26,"Sound "+("on" if game.sound.enabled else "off"),"sound")
+	button(380,216,124,26,"Settings","settings")
 	button(136,250,114,31,"Resume","resume",true)
 	button(255,250,130,31,"New expedition","reset")
 	button(390,250,114,31,"Save & quit","quit")
@@ -381,9 +427,9 @@ func pause_screen():
 
 func shop():
 	var at=game.mode=="shop"
-	panel(71,32,498,296)
+	panel(71,41,498,278)
 	text(320,66,"Trading post" if at else "Backpack",31,GOLD,true)
-	var info=game.message if game.duration>0 else "Choose an upgrade" if at else "R   Visit camp to sell your haul"
+	var info=game.message if game.duration>0 else "Choose an upgrade" if at else key("recall")+"   Visit camp to sell your haul"
 	text(320,86,info,16,MINT,true)
 	text(110,112,"Coins    "+str(game.wallet),18,GOLD)
 	text(251,112,"Load    "+str(game.mass())+"/"+str(E.PACKS[game.pack]),18,WHITE)
@@ -416,7 +462,7 @@ func shop():
 		text(x+108,192,"Fully upgraded" if maxed else "Unlock at "+str(E.GATES[idx])+" m" if not unlocked else str(cost)+" coins",16,MINT if unlocked else RED,true)
 		button(x+10,202,196,32,"Max level" if maxed else "Locked" if not unlocked else "Need "+str(cost-game.wallet)+" coins" if not affordable else str(i+1)+"    Buy upgrade","pick" if i==0 else "pack",affordable and unlocked and not maxed,affordable and unlocked and not maxed)
 	button(109,269,195,34,"Stay at camp","resume")
-	button(331,269,195,34,"R    Back to dig","recall",true)
+	button(331,269,195,34,key("recall")+"    Back to dig","recall",true)
 
 func finished():
 	panel(111,77,418,206)
