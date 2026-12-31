@@ -1,7 +1,11 @@
-node_modules/
+.engine/
 .check/
+build/
+*.zip
+*.log
+.DS_Store
+Thumbs.db
+__pycache__/
 .env
 .env.*
-*.log
-Thumbs.db
-.DS_Store
+!Strata-Windows.zip

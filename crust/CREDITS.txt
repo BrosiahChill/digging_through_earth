@@ -1,0 +1,26 @@
+STRATA  /  CRUST EXPEDITION
+
+Original miner, outpost, minecart, terrain, veins, vegetation and parallax art
+created for Strata. Their pixel-art generators are in crust/tools.
+
+Kenney (kenney.nl), Creative Commons Zero 1.0
+  Pixel Platformer, Tiny Town, Tiny Dungeon and Input Prompts Pixel 16
+  https://kenney.nl/assets/pixel-platformer
+  https://kenney.nl/assets/tiny-town
+  https://kenney.nl/assets/tiny-dungeon
+  https://kenney.nl/assets/input-prompts-pixel-16
+  Individual notices are included in licenses/.
+
+Jersey 10 by The Soft Type Project Authors, SIL Open Font License 1.1
+  https://github.com/google/fonts/tree/main/ofl/jersey10
+  See licenses/Jersey10.txt.
+
+Sound effects by ElevenLabs (https://elevenlabs.io).
+Edited and mixed from the ElevenLabs sound effects library.
+  https://elevenlabs.io/sound-effects/rural   SlTt1viFa6VhE1blw9rL
+  https://elevenlabs.io/sound-effects/wind    11L-gentle_wind-26852600
+  https://elevenlabs.io/sound-effects/footstep   9H41vydU7eGgVYB58iyu
+  https://elevenlabs.io/sound-effects/gravel   7gjx2jxusqf, okd3hl832a, 9yuumm9l4ph
+
+Made with Godot Engine. https://godotengine.org/license/
+See licenses/Godot.txt and licenses/Godot-third-party.txt.
