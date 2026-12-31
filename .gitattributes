@@ -1,6 +1,14 @@
 * text=auto eol=lf
+
 *.png binary
 *.mp3 binary
 *.ttf binary
 *.zip binary
-*.gd linguist-detectable=true
+
+# GDScript
+*.gd linguist-language=GDScript linguist-detectable=true
+
+# Godot resource files
+*.tscn linguist-detectable=false
+*.tres linguist-detectable=false
+*.uid linguist-detectable=false
