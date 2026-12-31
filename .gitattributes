@@ -3,3 +3,4 @@
 *.mp3 binary
 *.ttf binary
 *.zip binary
+*.gd linguist-detectable=true
